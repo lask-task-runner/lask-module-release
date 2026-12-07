@@ -6,7 +6,7 @@
         },
         "tools": {
             "git": "https://github.com/lask-task-runner/lask-module-tools",
-            "rev": "5f4b26e07e48244c69dc104d498be7d2646a8854"
+            "rev": "v0.9.0"
         },
         "types": {
             "git": "https://github.com/lask-task-runner/lask-module-types",
