@@ -1,0 +1,206 @@
+// lask-module-release — a release from the files a build leaves in dist/:
+// a software bill of materials, a vulnerability scan, checksums, a
+// signature, a check of all of them, and a GitHub release.
+//
+//   import * as release from "release"
+//
+//   ship(--version: String): Array<String> = do {
+//     build_all(version = version)
+//     files = release.prepare(name = "hello", version = version)
+//     release.publish(version = version, repo = "owner/hello")
+//   }
+//
+// Every step says what it may reach with `within`, and `lask check`
+// proves it of the containers it runs: only `update_db` reaches the
+// network for the vulnerability database, only `publish` reaches
+// GitHub, only `keygen` and `sign` are given the key's password, and
+// only `publish` the token. None of them runs on the host or opens a
+// port. The steps that write write only dist/, but for `keygen`, which
+// writes the key pair. See README.md.
+
+import * as tools from "tools"
+import * as access from "access"
+import { assumed } from "types"
+
+// Every step runs in a container and opens no port: a bound on inbound
+// is one the host is never within, so Unexposed implies Contained.
+within access.Unexposed
+
+// The name of what is released, as it appears in the file names of the
+// release: letters, digits, `.`, `_` and `-`.
+type Name = String where!! !contains(it, "\n") && regex_test(it, "^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+// A GitHub repository, "owner/name".
+type Repo = String where!! !contains(it, "\n") && regex_test(it, "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+
+// The lowest severity of a vulnerability that fails the scan, as Grype
+// names them.
+type Severity = String where!! contains_array(["negligible", "low", "medium", "high", "critical"], it)
+
+// Where the files of a release are: what a build leaves, and what this
+// module adds. A step writes nothing else of the project.
+dist: String = "dist"
+
+// The checksums of every file of dist/, and the signature over them.
+sums: String = "dist/SHA256SUMS"
+sums_bundle: String = "dist/SHA256SUMS.bundle"
+
+// The named volume Grype's vulnerability database is kept in, which
+// update_db writes and scan only reads. scan writes it out rather than
+// interpolating this value, since Lask 0.21.0 reads a mount it is given
+// through a function only when it is written out.
+db_volume: String = "lask-grype-db"
+
+// The project read, and dist/ written: what each step that adds to the
+// release is given.
+internal writes_dist: Map<String> = { ".": "ro", "dist": "rw" }
+
+// ---- The key pair -------------------------------------------------------
+
+// Make the key pair a release is signed with: cosign.key, encrypted with
+// the password, and cosign.pub, the half that is published. Run once;
+// an existing cosign.key is never replaced.
+//
+// Keep cosign.key out of the repository, and its password in a secret
+// store: `COSIGN_PASSWORD` is read when --password is not given.
+//
+// @param password  Encrypts cosign.key; masked in the command log.
+// @return The paths of the two keys.
+// @example COSIGN_PASSWORD=... lask run release.keygen
+keygen(--password!!: String = get_env("COSIGN_PASSWORD")): Array<String> within access.Hermetic & { secrets: [password] } = do {
+  $[tools.cosign.env(password = password, egress = [])] test ! -e cosign.key || { echo 'cosign.key exists: it is never replaced' >&2; exit 1; }; cosign generate-key-pair
+  ["cosign.key", "cosign.pub"]
+}
+
+// ---- The steps of a release -----------------------------------------------
+
+// Write the software bill of materials of dist/, as SPDX JSON, from what
+// Syft finds in the files a build left there.
+//
+// @param name     The name of what is released.
+// @param version  The release, "v1.4.2".
+// @return The path of the SBOM, dist/<name>_<version>.spdx.json.
+// @example lask eval release.sbom --name hello --version v1.0.0
+sbom(--name: Name, --version: assumed.VersionTag): String within access.Hermetic & access.NoSecrets & { files: { ".": "ro", "dist": "rw" } } = do {
+  out = "#{dist}/#{name}_#{version}.spdx.json"
+  $[tools.syft.env(base_access = writes_dist, egress = [])] syft scan dir:#{dist} --exclude ./SHA256SUMS --exclude './SHA256SUMS.*' --exclude './*.spdx.json' --source-name #{name} --source-version #{version} -o spdx-json=/tmp/sbom.json && cp /tmp/sbom.json #{out}
+  out
+}
+
+// Download Grype's vulnerability database into the volume scan reads it
+// from. Run it before scan, and again when scan says the database is
+// too old (Grype refuses one built more than five days ago).
+//
+// @return What Grype reports of the database.
+update_db(): String within access.GrypeDb & access.NoSource & access.NoSecrets & { volumes: { "lask-grype-db": "rw" } } =
+  $[tools.grype.env(cache_dir = db_volume, base_access = "none", egress = access.grype_db)] grype db update && grype db status
+
+// Scan an SBOM for known vulnerabilities, with no network: the database
+// is the one update_db last downloaded.
+//
+// @param file     The SBOM, as sbom returns it.
+// @param fail_on  The lowest severity that fails the scan.
+// @return What Grype found.
+// @example lask eval release.scan dist/hello_v1.0.0.spdx.json --fail-on critical
+scan(file: assumed.RelativePath, --fail_on: Severity = "high"): String within access.Offline & access.ReadOnlySource & access.NoSecrets & { volumes: { "lask-grype-db": "ro" } } =
+  $[tools.grype.env(
+    base_access = "ro",
+    egress = [],
+    with = [{ env: { "GRYPE_DB_CACHE_DIR": "/cache/grype", "GRYPE_DB_AUTO_UPDATE": "false" }, volumes: ["lask-grype-db:/cache:ro"] }]
+  )] grype sbom:#{file} --fail-on #{fail_on}
+
+// Write dist/SHA256SUMS, the checksum of every file in dist/ but itself
+// and its signature, in the format `sha256sum -c` reads.
+//
+// @return The path of SHA256SUMS.
+checksums(): String within access.Hermetic & access.NoSecrets & { files: { ".": "ro", "dist": "rw" } } = do {
+  $[tools.unix.env(base_access = writes_dist, egress = [])] cd #{dist} && rm -f SHA256SUMS SHA256SUMS.bundle && find . -maxdepth 1 -type f -printf '%P\0' | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS && test -s SHA256SUMS || { echo 'dist/ has no file to release' >&2; exit 1; }
+  sums
+}
+
+// Sign dist/SHA256SUMS, and so every file it lists, with cosign.key.
+// The signature is written to dist/SHA256SUMS.bundle and stays out of
+// Sigstore's transparency log, so signing reaches no network.
+//
+// @param key       The private key.
+// @param password  Decrypts the key; masked in the command log.
+// @return The path of the signature bundle.
+sign(--key: assumed.RelativePath = "cosign.key", --password!!: String = get_env("COSIGN_PASSWORD")): String within access.Hermetic & { files: { ".": "ro", "dist": "rw" } } & { secrets: [password] } = do {
+  $[tools.cosign.env(password = password, base_access = writes_dist, egress = [])] cosign sign-blob --key #{key} --use-signing-config=false --tlog-upload=false --bundle #{sums_bundle} #{sums}
+  sums_bundle
+}
+
+// Check the signature of dist/SHA256SUMS with the public key, then every
+// file of dist/ against it: what someone who downloads the release runs.
+//
+// @param key  The public key.
+// @return The files that were checked, with SHA256SUMS and its signature.
+verify(--key: assumed.RelativePath = "cosign.pub"): Array<String> within access.Hermetic & access.ReadOnlySource & access.NoSecrets = do {
+  $[tools.cosign.env(base_access = "ro", egress = [])] cosign verify-blob --key #{key} --insecure-ignore-tlog=true --bundle #{sums_bundle} #{sums}
+  $[tools.unix.env(base_access = "ro", egress = [])] cd #{dist} && sha256sum --strict -c SHA256SUMS
+  concat_array(listed(), [sums, sums_bundle])
+}
+
+// The files dist/SHA256SUMS lists, as paths from the project.
+internal listed(): Array<String> within access.Hermetic & access.ReadOnlySource & access.NoSecrets = do {
+  text = $[tools.unix.env(base_access = "ro", egress = [])] cat #{sums}
+  map(lines(text), \(l: String) -> "#{dist}/#{substring(l, 66, length(l))}")
+}
+
+// ---- All of it --------------------------------------------------------------
+
+// Describe, scan, sum, sign and verify the files a build left in dist/.
+// The scan runs while the files are summed and signed, and the release
+// fails if it does. Run update_db first; scan reads only what it left.
+//
+// @param name      The name of what is released.
+// @param version   The release, "v1.4.2".
+// @param fail_on   The lowest severity of a vulnerability that fails the release.
+// @param key       The private key.
+// @param password  Decrypts the key; masked in the command log.
+// @return The files of the release: what dist/ held, the SBOM, SHA256SUMS and its signature.
+// @example COSIGN_PASSWORD=... lask eval release.prepare --name hello --version v1.0.0
+prepare(
+  --name: Name,
+  --version: assumed.VersionTag,
+  --fail_on: Severity = "high",
+  --key: assumed.RelativePath = "cosign.key",
+  --password!!: String = get_env("COSIGN_PASSWORD")
+): Array<String> within access.Offline & { volumes: { "lask-grype-db": "ro" } } & { files: { ".": "ro", "dist": "rw" } } & { secrets: [password] } = do {
+  file = sbom(name = name, version = version)
+  scanned = async scan(file, fail_on = fail_on)
+  checksums()
+  sign(key = key, password = password)
+  await scanned
+  verify(key = public_key_of(key))
+}
+
+// The public half of a private key cosign wrote: cosign.key, cosign.pub.
+internal public_key_of(key: String): String =
+  if (ends_with(key, ".key")) { "#{substring(key, 0, length(key) - 4)}.pub" } else { "#{key}.pub" }
+
+// Publish a GitHub release of the files prepare checked, with notes
+// GitHub writes from the pull requests since the last release, and the
+// public key, so that anyone can verify what they download. The tag
+// must already be pushed: nothing creates it here.
+//
+// @param version     The release, the tag it is made from.
+// @param repo        The repository, "owner/name".
+// @param public_key  The public key, published with the release.
+// @param draft       Leave the release a draft, to publish by hand.
+// @param token       GH_TOKEN, with permission to write releases; masked in the command log.
+// @return The files that were uploaded.
+// @example GH_TOKEN=... lask eval release.publish --version v1.0.0 --repo owner/hello --draft
+publish(
+  --version: assumed.VersionTag,
+  --repo: Repo,
+  --public_key: assumed.RelativePath = "cosign.pub",
+  --draft: Bool = false,
+  --token!!: String = get_env("GH_TOKEN")
+): Array<String> within access.GitHubApi & access.NoVolumes & access.ReadOnlySource & { secrets: [token] } = do {
+  files = concat_array(verify(key = public_key), [public_key])
+  quoted = join(map(files, \(f: String) -> shell_quote(f)), " ")
+  draft_flag = draft ? "--draft" : ""
+  $[tools.gh.env(token = token, base_access = "ro", egress = access.github_api)] gh release create #{version} --repo #{repo} --verify-tag --title #{version} --generate-notes #!{draft_flag} #!{quoted}
+  files
+}

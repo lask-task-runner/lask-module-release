@@ -1,0 +1,49 @@
+// A release made from end to end, with Docker and the network: a small
+// dist/ in this directory, a key pair, the vulnerability database, and
+// every step of prepare; then a file of dist/ changed, which verify must
+// refuse. publish is not run: it would make a release on GitHub.
+//
+//   lask sync --module test/live.lask
+//   COSIGN_PASSWORD=test lask eval --module test/live.lask all
+
+import * as release from "../main.lask"
+import * as tools from "tools"
+
+// A dist/ as a build would leave it: two binaries, as files.
+fixture(): String = do {
+  $[tools.unix.env(egress = [])] rm -rf dist && mkdir dist && printf '#!/bin/sh\necho hello\n' > dist/hello_linux_amd64 && printf '#!/bin/sh\necho hello\n' > dist/hello_darwin_arm64
+  "dist"
+}
+
+// The key pair, made once.
+keys(--password!!: String = get_env("COSIGN_PASSWORD")): String = do {
+  made = $*[tools.unix.env(base_access = "ro", egress = [])] test -e cosign.key
+  if (made.code != 0) { release.keygen(password = password) } else { [] }
+  "cosign.key"
+}
+
+// verify refuses a dist/ whose files changed after they were signed.
+tampered(): String = do {
+  $[tools.unix.env(egress = [])] echo changed >> dist/hello_linux_amd64
+  refused = try {
+    release.verify()
+    false
+  } catch (e) { true }
+  if (refused) { "ok  verify refuses a changed file" } else { fail(error(1, "FAIL verify took a changed file")) }
+}
+
+// Every step, in order.
+//
+// @return One line per step.
+all(--password!!: String = get_env("COSIGN_PASSWORD")): Array<String> = do {
+  fixture()
+  keys(password = password)
+  release.update_db()
+  files = release.prepare(name = "hello", version = "v0.0.1", fail_on = "critical", password = password)
+  expected = ["dist/hello_darwin_arm64", "dist/hello_linux_amd64", "dist/hello_v0.0.1.spdx.json", "dist/SHA256SUMS", "dist/SHA256SUMS.bundle"]
+  if (files != expected) { fail(error(1, "FAIL prepare returned #{to_json(files)}")) } else { null }
+  [
+    "ok  prepare: #{size(files)} files, summed, signed and verified",
+    tampered()
+  ]
+}
