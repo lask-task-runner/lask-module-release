@@ -111,10 +111,12 @@ scan(file: assumed.RelativePath, --fail_on: Severity = "high"): String within ac
 
 // Write dist/SHA256SUMS, the checksum of every file in dist/ but itself
 // and its signature, in the format `sha256sum -c` reads.
+// The shell creates SHA256SUMS as the pipeline starts, so find names
+// both files to leave out rather than relying on the rm before it.
 //
 // @return The path of SHA256SUMS.
 checksums(): String within access.Hermetic & access.NoSecrets & { files: { ".": "ro", "dist": "rw" } } = do {
-  $[tools.unix.env(base_access = writes_dist, egress = [])] cd #{dist} && rm -f SHA256SUMS SHA256SUMS.bundle && find . -maxdepth 1 -type f -printf '%P\0' | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS && test -s SHA256SUMS || { echo 'dist/ has no file to release' >&2; exit 1; }
+  $[tools.unix.env(base_access = writes_dist, egress = [])] cd #{dist} && rm -f SHA256SUMS SHA256SUMS.bundle && find . -maxdepth 1 -type f ! -name SHA256SUMS ! -name SHA256SUMS.bundle -printf '%P\0' | LC_ALL=C sort -z | xargs -0 -r sha256sum > SHA256SUMS && test -s SHA256SUMS || { echo 'dist/ has no file to release' >&2; exit 1; }
   sums
 }
 
