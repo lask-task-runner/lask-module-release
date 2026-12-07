@@ -2,7 +2,7 @@
 // a software bill of materials, a vulnerability scan, checksums, a
 // signature, a check of all of them, and a GitHub release.
 //
-//   import * as release from "release"
+//   export * as release from "release"   // `lask run release.keygen` too
 //
 //   ship(--version: String): Array<String> = do {
 //     build_all(version = version)

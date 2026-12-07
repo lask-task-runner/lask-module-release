@@ -3,7 +3,8 @@
 A release from the files your build leaves in `dist/`, for [Lask](https://github.com/lask-task-runner/lask). It writes a software bill of materials, scans it for known vulnerabilities, writes checksums, signs them, verifies all of it, and publishes a GitHub release.
 
 ```lask
-import * as release from "release"
+// Re-exported, so the command line reaches each step: `lask run release.keygen`.
+export * as release from "release"
 
 // Your build writes dist/; the rest is the module's.
 ship(--version: String): Array<String> = do {
