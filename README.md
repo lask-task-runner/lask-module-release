@@ -20,7 +20,7 @@ lask run release.update_db                        # the vulnerability database, 
 COSIGN_PASSWORD=... GH_TOKEN=... lask run ship --version v1.0.0
 ```
 
-Requires Lask 0.21.0 or later, and Docker. It runs [lask-module-tools](https://github.com/lask-task-runner/lask-module-tools)' syft, grype, cosign, gh and the everyday tools, and says what each step may reach with the constraints of [lask-module-access](https://github.com/lask-task-runner/lask-module-access).
+Requires Lask 0.23.0 or later, and Docker. It runs [lask-module-tools](https://github.com/lask-task-runner/lask-module-tools)' syft, grype, cosign, gh and the everyday tools, and says what each step may reach with the constraints of [lask-module-access](https://github.com/lask-task-runner/lask-module-access).
 
 ## Install
 
