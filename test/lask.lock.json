@@ -44,33 +44,33 @@
     "modules": {
         "access": {
             "git": "https://github.com/lask-task-runner/lask-module-access",
-            "hash": "sha256-ad72e95f5dd4c6a71e8ec1a3e4efdf5d28a6e2963b24f48cc025a3a86c719375",
-            "requested": "v0.1.0",
-            "rev": "755fcb20761ffbb34368e46e6e2a60d43541d657"
+            "hash": "sha256-fa34907295ca4b28e985b35881c4ae4be788702b088e4ea12f58fcb00eef7572",
+            "requested": "v0.2.0",
+            "rev": "6c83907b73405a9fb36f97e0b38bc529ba87636f"
         },
         "tools": {
             "git": "https://github.com/lask-task-runner/lask-module-tools",
-            "hash": "sha256-40052968087f7f512dd2054387a398efaa34217de04c3040eb35d2bafb72bdf4",
-            "requested": "v0.10.0",
-            "rev": "6f269d68cc8adb909742f8b90265ab9600f0ab30"
+            "hash": "sha256-5bb3c42697f1d88abe2fc7556a8bc0526d975fd6705880249d7854af452966a6",
+            "requested": "v0.11.0",
+            "rev": "8f98c446a2aab484d4937e9a1242ed2de07cc9b6"
         },
         "tools>access": {
             "git": "https://github.com/lask-task-runner/lask-module-access",
-            "hash": "sha256-ad72e95f5dd4c6a71e8ec1a3e4efdf5d28a6e2963b24f48cc025a3a86c719375",
-            "requested": "v0.1.0",
-            "rev": "755fcb20761ffbb34368e46e6e2a60d43541d657"
+            "hash": "sha256-fa34907295ca4b28e985b35881c4ae4be788702b088e4ea12f58fcb00eef7572",
+            "requested": "v0.2.0",
+            "rev": "6c83907b73405a9fb36f97e0b38bc529ba87636f"
         },
         "tools>types": {
             "git": "https://github.com/lask-task-runner/lask-module-types",
-            "hash": "sha256-e9f80156439182ac3388d8ea088500d35adbe438bc69f39eb5bf203e10bcf810",
-            "requested": "v0.1.0",
-            "rev": "f621b87d8d719b7eb45af4941a8236ddb162010e"
+            "hash": "sha256-1d6096d3389bb3bf8afd1e263ec8465c731d73e18b87161f1f939ff7a3a08b53",
+            "requested": "v0.2.0",
+            "rev": "e68b70c916bdc63cb27c0c0ca8174b2149568a95"
         },
         "types": {
             "git": "https://github.com/lask-task-runner/lask-module-types",
-            "hash": "sha256-e9f80156439182ac3388d8ea088500d35adbe438bc69f39eb5bf203e10bcf810",
-            "requested": "v0.1.0",
-            "rev": "f621b87d8d719b7eb45af4941a8236ddb162010e"
+            "hash": "sha256-1d6096d3389bb3bf8afd1e263ec8465c731d73e18b87161f1f939ff7a3a08b53",
+            "requested": "v0.2.0",
+            "rev": "e68b70c916bdc63cb27c0c0ca8174b2149568a95"
         }
     }
 }

@@ -53,7 +53,7 @@ db_volume: String = "lask-grype-db"
 
 // The project read, and dist/ written: what each step that adds to the
 // release is given.
-internal writes_dist: Map<String> = { ".": "ro", "dist": "rw" }
+internal writes_dist: Map<String, String> = { ".": "ro", "dist": "rw" }
 
 // ---- The key pair -------------------------------------------------------
 

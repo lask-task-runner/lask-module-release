@@ -2,15 +2,15 @@
     "dependencies": {
         "access": {
             "git": "https://github.com/lask-task-runner/lask-module-access",
-            "rev": "v0.1.0"
+            "rev": "v0.2.0"
         },
         "tools": {
             "git": "https://github.com/lask-task-runner/lask-module-tools",
-            "rev": "v0.10.0"
+            "rev": "v0.11.0"
         },
         "types": {
             "git": "https://github.com/lask-task-runner/lask-module-types",
-            "rev": "v0.1.0"
+            "rev": "v0.2.0"
         }
     }
 }
