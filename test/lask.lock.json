@@ -1,21 +1,21 @@
 {
     "images": {
-        "#.lask/deps/sha256-5353ab7c71f722f844427306c1afcbb34b3b04cf120f6eaf0402c832f89f654f/lib/images/anchore/Dockerfile": {
+        "#.lask/deps/sha256-40052968087f7f512dd2054387a398efaa34217de04c3040eb35d2bafb72bdf4/lib/images/anchore/Dockerfile": {
             "commands": {
                 "grype": "present",
                 "syft": "present"
             },
             "kind": "recipe",
-            "tag": "lask/bbc895f4673e11a228dbdedbc892ef78c48bf881c8c9bb2fc73a283eb289846a"
+            "tag": "lask/7678354398bf26cda532463ee8d2a528fb994e8290910472fa87ad2ca4417756"
         },
-        "#.lask/deps/sha256-5353ab7c71f722f844427306c1afcbb34b3b04cf120f6eaf0402c832f89f654f/lib/images/cosign/Dockerfile": {
+        "#.lask/deps/sha256-40052968087f7f512dd2054387a398efaa34217de04c3040eb35d2bafb72bdf4/lib/images/cosign/Dockerfile": {
             "commands": {
                 "cosign": "present"
             },
             "kind": "recipe",
-            "tag": "lask/2fed6fb9fad864572763b3cbe92477f8646a29530b73eb9ebf19f2291d73e9e5"
+            "tag": "lask/203a00b8ed453c39e9ac7d68260052ea0cd32678900cc02cf4afed30a6e33652"
         },
-        "#.lask/deps/sha256-5353ab7c71f722f844427306c1afcbb34b3b04cf120f6eaf0402c832f89f654f/lib/images/unix/Dockerfile": {
+        "#.lask/deps/sha256-40052968087f7f512dd2054387a398efaa34217de04c3040eb35d2bafb72bdf4/lib/images/unix/Dockerfile": {
             "commands": {
                 "bzip2": "present",
                 "curl": "present",
@@ -32,7 +32,7 @@
                 "zip": "present"
             },
             "kind": "recipe",
-            "tag": "lask/8fbe6aef71d319b08fc8b851d2ac2e17428f7700d01801ea35adbbccb38ec582"
+            "tag": "lask/274946387e13b4d31c94d577d79fc8f31cc7f010990a93e5cf2263051ba381ae"
         },
         "#ghcr.io/lask-task-runner/lask-egress-proxy@sha256:97f1181305de62395aafe7ea5f450a0d10f2e6d1176577b00f6bbe0dc8791c4d": {
             "digest": "sha256:97f1181305de62395aafe7ea5f450a0d10f2e6d1176577b00f6bbe0dc8791c4d",
@@ -50,9 +50,9 @@
         },
         "tools": {
             "git": "https://github.com/lask-task-runner/lask-module-tools",
-            "hash": "sha256-5353ab7c71f722f844427306c1afcbb34b3b04cf120f6eaf0402c832f89f654f",
-            "requested": "5f4b26e07e48244c69dc104d498be7d2646a8854",
-            "rev": "5f4b26e07e48244c69dc104d498be7d2646a8854"
+            "hash": "sha256-40052968087f7f512dd2054387a398efaa34217de04c3040eb35d2bafb72bdf4",
+            "requested": "v0.10.0",
+            "rev": "6f269d68cc8adb909742f8b90265ab9600f0ab30"
         },
         "tools>access": {
             "git": "https://github.com/lask-task-runner/lask-module-access",
